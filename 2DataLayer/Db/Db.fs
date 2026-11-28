@@ -4268,13 +4268,26 @@ type SqliteStorage(options:IOptions<DbConfiguration>) =
             Log.Error(exn, "GetCurrentBattleInfo")
             Error("Unexpected error")
 
-    member _.GetBattleHistory(battleId:uint64) : Result<RoundInfo list, string> =
+    member _.GetBattleHistory(battleId:uint64, ?lastRounds:int) : Result<RoundInfo list  * int, string> =
         try
             use conn = new SqliteConnection(cs)
+            let roundIds =
+                Db.newCommand SQL.GetBattleHistoryRounds conn
+                |> Db.setParams [
+                    "battleId", SqlType.Int64 <| int64 battleId
+                ]
+                |> Db.query (fun r -> r.GetInt64(0))
+
+            let fromRoundId =
+                match lastRounds with
+                | Some n when n > 0 && roundIds.Length > n -> roundIds |> List.item (n - 1)
+                | _ -> 0L
+
             let chActions =
                 Db.newCommand SQL.GetBattleChampActions conn
                 |> Db.setParams [
                     "battleId", SqlType.Int64 <| int64 battleId
+                    "fromRoundId", SqlType.Int64 fromRoundId
                 ]
                 |> Db.query (fun r ->
                     uint64 <| r.GetInt64(0),
@@ -4291,6 +4304,7 @@ type SqliteStorage(options:IOptions<DbConfiguration>) =
                 Db.newCommand SQL.GetBattleMonsterActions conn
                 |> Db.setParams [
                     "battleId", SqlType.Int64 <| int64 battleId
+                    "fromRoundId", SqlType.Int64 fromRoundId
                 ]
                 |> Db.query (fun r ->
                     uint64 <| r.GetInt64(0),
@@ -4305,6 +4319,7 @@ type SqliteStorage(options:IOptions<DbConfiguration>) =
                 Db.newCommand SQL.GetRewardsForBattle conn
                 |> Db.setParams [
                     "battleId", SqlType.Int64 <| int64 battleId
+                    "fromRoundId", SqlType.Int64 fromRoundId
                 ]
                 |> Db.query (fun r ->
                     uint64 <| r.GetInt64(0),
@@ -4315,6 +4330,7 @@ type SqliteStorage(options:IOptions<DbConfiguration>) =
                 Db.newCommand SQL.GetListOfDefeatedChamps conn
                 |> Db.setParams [
                     "battleId", SqlType.Int64 <| int64 battleId
+                    "fromRoundId", SqlType.Int64 fromRoundId
                 ]
                 |> Db.query (fun r ->
                     uint64 <| r.GetInt64(0),
@@ -4372,7 +4388,7 @@ type SqliteStorage(options:IOptions<DbConfiguration>) =
                         | false, _ -> []
                     RoundInfo(rId, details, rRewards, dChamps, mDefeater))
                 |> List.sortByDescending (fun ri -> ri.RoundId)
-            Ok res
+            Ok (res, roundIds.Length)
         with exn ->
             Log.Error(exn, "GetBattleHistory")
             Error("Unexpected error")

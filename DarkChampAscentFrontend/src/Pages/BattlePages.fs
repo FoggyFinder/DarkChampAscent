@@ -433,7 +433,7 @@ let BattlePage () =
                 prop.id "history"
                 prop.children [
                     let bh = dto.History
-                    let rounds = bh.Rounds.Length
+                    let rounds = bh.TotalRounds
                     if bh.Rounds.IsEmpty then
                         Html.p [ prop.text "Waiting for round completion" ]
                     else

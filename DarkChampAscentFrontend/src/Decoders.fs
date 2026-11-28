@@ -662,7 +662,11 @@ let private decodeBattleHistory (j: Json) : BattleHistory option =
             let rounds =
                 reqArr "Rounds" m
                 |> List.choose decodeRoundInfo
-            Some (BattleHistory(rounds, monster))
+            let totalRounds =
+                match reqNum "TotalRounds" m with
+                | Some n -> int n
+                | None -> rounds.Length
+            Some (BattleHistory(rounds, totalRounds, monster))
         | _ -> None
     | _ -> None
 

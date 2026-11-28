@@ -333,10 +333,10 @@ type BattleService(db:SqliteStorage, gclient:GatewayClient, options: IOptions<Co
                         | _ -> Log.Error($"{pinnedMsgs.Count} pinned messages in {Channels.EntryChannel} channel")
                     | None ->
                         Log.Error($"Can't find channel in guild {guild}")
-                match db.GetBattleHistory(cbi.BattleNum) with
-                | Ok bh ->
+                match db.GetBattleHistory(cbi.BattleNum, 3) with
+                | Ok (recentRounds, totalRounds) ->
                     let bidto = 
-                        BattleInfoDTO(cfbi, BattleHistory(bh,
+                        BattleInfoDTO(cfbi, BattleHistory(recentRounds, totalRounds,
                             RoundParticipantMonster(cbi.Monster.Id, cbi.Monster.Name, cbi.Monster.Picture)))
                     battleStatus.Set(Some bidto)
                 | _ -> battleStatus.Set None
