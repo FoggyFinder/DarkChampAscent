@@ -341,7 +341,7 @@ let BattlePage () =
                 prop.children [
                     let cbi = dto.CurrentBattleInfo.CurrentBattleInfo
                     let cri = dto.CurrentBattleInfo.CurrentRoundInfo
-                    Html.h2 [ prop.text $"Current battle: {cbi.BattleNum} ({DisplayEnum.BattleStatus cbi.BattleStatus})" ]
+                    Html.h2 [ prop.text $"Battle #{cbi.BattleNum} ({DisplayEnum.BattleStatus cbi.BattleStatus})" ]
                         
                     Html.div [
                         prop.className "progress-row"
