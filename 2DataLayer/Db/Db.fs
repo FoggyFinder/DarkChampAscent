@@ -1325,11 +1325,17 @@ type SqliteStorage(options:IOptions<DbConfiguration>) =
             if txExists then Ok(None)
             else
                 // edge case: donation, explicit intentions
-                let isDonation =
+                let isExplicitDonation =
                     let note = ptx.Note
                     note.Contains "donate" || note.Contains "dnt" || note.Contains "donation" ||
                     note.Contains "gift"
-                if isDonation then
+                let isRegistered =
+                     Db.newCommand SQL.WalletExists conn
+                     |> Db.setParams [
+                         "wallet", SqlType.String ptx.Sender
+                     ]
+                     |> Db.scalar (fun v -> tryUnbox<int64> v |> Option.map(fun v -> v > 0) |> Option.defaultValue false)
+                if isExplicitDonation || not isRegistered then
                     Db.batch (fun tn ->
                         Db.newCommandForTransaction SQL.InsertTx tn
                         |> Db.setParams [
