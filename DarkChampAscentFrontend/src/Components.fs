@@ -165,6 +165,102 @@ let NavBar (isLoggedIn: bool) (currentPage: Page) =
         ]
     ]
 
+
+/// Notices a new deploy of the frontend.
+/// vite.config.js gives every build a new id: the bundle gets it as __APP_VERSION__
+/// and the same value is written to version.json next to index.html.
+module private VersionCheck =
+    open Fable.Core
+    open Fable.SimpleHttp
+    open Fable.SimpleJson
+
+    [<Emit("__APP_VERSION__")>]
+    let built () : string = jsNative
+
+    let enabled =
+        #if DEBUG
+        false // the Vite dev server has no version.json
+        #else
+        true
+        #endif
+
+    /// Every 5 minutes, and each time the tab becomes visible again
+    let intervalMs = 5 * 60 * 1000
+
+    let tryGetDeployed () =
+        async {
+            try
+                // the query string keeps the browser and any proxy from answering from cache
+                let! (status, text) = Http.get $"version.json?t={JS.Constructors.Date.now()}"
+                if status <> 200 then
+                    return None
+                else
+                    // anything that isn't our JSON (e.g. a fallback page) is ignored
+                    match SimpleJson.tryParse text with
+                    | Some (JObject m) ->
+                        match Map.tryFind "version" m with
+                        | Some (JString v) -> return Some v
+                        | _ -> return None
+                    | _ -> return None
+            with _ ->
+                return None
+        }
+
+[<ReactComponent>]
+let private UpdateNotice () =
+    let deployed, setDeployed   = React.useState<string option> None
+    let dismissed, setDismissed = React.useState<string option> None
+
+    React.useEffect((fun () ->
+        if not VersionCheck.enabled then
+            { new System.IDisposable with member _.Dispose() = () }
+        else
+            let check () =
+                async {
+                    let! v = VersionCheck.tryGetDeployed ()
+                    if v.IsSome then setDeployed v
+                } |> Async.StartImmediate
+
+            let onVisible (_: Browser.Types.Event) =
+                if Browser.Dom.document.visibilityState = "visible" then check ()
+
+            check ()
+            let timer = Browser.Dom.window.setInterval((fun () -> check ()), VersionCheck.intervalMs)
+            Browser.Dom.document.addEventListener("visibilitychange", onVisible)
+
+            { new System.IDisposable with
+                member _.Dispose() =
+                    Browser.Dom.window.clearInterval timer
+                    Browser.Dom.document.removeEventListener("visibilitychange", onVisible) }
+    ), [||])
+
+    match deployed with
+    | Some v when v <> VersionCheck.built () && dismissed <> Some v ->
+        Html.div [
+            prop.className "update-notice"
+            prop.role "status"
+            prop.children [
+                Html.span [ prop.text "A new version of DarkChampAscent is available." ]
+                Html.div [
+                    prop.className "update-notice-actions"
+                    prop.children [
+                        Html.button [
+                            prop.className "btn btn-primary"
+                            prop.text "Refresh"
+                            prop.onClick (fun _ -> Browser.Dom.window.location.reload ())
+                        ]
+                        
+                        Html.button [
+                            prop.className "btn"
+                            prop.text "Later"
+                            prop.onClick (fun _ -> setDismissed (Some v))
+                        ]
+                    ]
+                ]
+            ]
+        ]
+    | _ -> Html.none
+
 [<ReactComponent>]
 let Layout (title: string) (isLoggedIn: bool) (currentPage: Page) (content: ReactElement) =
     React.useEffect((fun () ->
@@ -179,6 +275,7 @@ let Layout (title: string) (isLoggedIn: bool) (currentPage: Page) (content: Reac
                 prop.className "page-content"
                 prop.children [ content ]
             ]
+            UpdateNotice ()
         ]
     ]
 

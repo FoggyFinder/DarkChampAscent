@@ -4055,3 +4055,40 @@ body > .ts-dropdown.ts-nightshade-dropdown-body .option.active {
     transform: none;   /* suppress the global a:hover translateY */
 }
 
+/* ==========================================================================
+   NEW VERSION NOTICE
+   ========================================================================== */
+
+.update-notice {
+    position: fixed;
+    inset-inline-end: var(--space-5);
+    inset-block-end: var(--space-5);
+    z-index: var(--z-modal);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+    max-width: min(420px, calc(100vw - 2 * var(--space-5)));
+    padding: var(--space-4) var(--space-5);
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-base);
+    background: var(--color-surface);
+    border: 1px solid var(--color-primary-alpha-18);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+}
+
+.update-notice-actions {
+    display: flex;
+    gap: var(--space-2);
+    margin-inline-start: auto;
+}
+
+@media (max-width: 520px) {
+    .update-notice {
+        inset-inline: var(--space-3);
+        inset-block-end: var(--space-3);
+        max-width: none;
+    }
+}

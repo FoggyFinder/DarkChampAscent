@@ -341,7 +341,7 @@ let BattlePage () =
                 prop.children [
                     let cbi = dto.CurrentBattleInfo.CurrentBattleInfo
                     let cri = dto.CurrentBattleInfo.CurrentRoundInfo
-                    Html.h2 [ prop.text $"Current battle: {cbi.BattleNum} ({DisplayEnum.BattleStatus cbi.BattleStatus})" ]
+                    Html.h2 [ prop.text $"Battle #{cbi.BattleNum} ({DisplayEnum.BattleStatus cbi.BattleStatus})" ]
                         
                     Html.div [
                         prop.className "progress-row"
@@ -433,7 +433,7 @@ let BattlePage () =
                 prop.id "history"
                 prop.children [
                     let bh = dto.History
-                    let rounds = bh.Rounds.Length
+                    let rounds = bh.TotalRounds
                     if bh.Rounds.IsEmpty then
                         Html.p [ prop.text "Waiting for round completion" ]
                     else

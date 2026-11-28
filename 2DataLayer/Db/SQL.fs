@@ -965,7 +965,7 @@ module internal SQL =
         JOIN Round r ON r.ID = a.RoundId
         JOIN Battle b ON b.ID = r.BattleId
         JOIN Champ c ON c.ID = a.ChampId
-        WHERE r.BattleId = @battleId AND r.Status = 2
+        WHERE r.BattleId = @battleId AND r.Status = 2 AND a.RoundId >= @fromRoundId
     """
 
     let GetBattleMonsterActions = """
@@ -973,21 +973,21 @@ module internal SQL =
         JOIN Round r ON r.ID = a.RoundId
         JOIN Battle b ON b.ID = r.BattleId
         LEFT JOIN Champ c ON c.ID = a.ChampId
-        WHERE r.BattleId = @battleId AND r.Status = 2
+        WHERE r.BattleId = @battleId AND r.Status = 2 AND a.RoundId >= @fromRoundId
     """
 
     let GetRewardsForBattle = """
         SELECT h.RoundId, h.DAO, h.Reserve, h.Devs, h.Champs, h.Monstr FROM RewardsHistory h
         JOIN Round r ON r.ID = h.RoundId
         JOIN Battle b ON b.ID = r.BattleId
-        WHERE r.BattleId = @battleId
+        WHERE r.BattleId = @battleId AND h.RoundId >= @fromRoundId
     """
 
     let GetListOfDefeatedChamps = """
         SELECT mv.RoundId, mv.ChampId FROM MonsterVictories mv
         JOIN Round r ON r.ID = mv.RoundId
         JOIN Battle b ON b.ID = r.BattleId
-        WHERE r.BattleId = @battleId
+        WHERE r.BattleId = @battleId AND mv.RoundId >= @fromRoundId
     """
 
     let GetMonsterDefeater = """
@@ -1041,3 +1041,11 @@ module internal SQL =
     """
 
     let GetChampsRank = "SELECT ChampId, RANK() OVER (ORDER BY Xp DESC) AS ChampRank FROM ChampStat"
+
+    let GetBattleHistoryRounds = """
+        SELECT r.ID FROM Round r
+        WHERE r.BattleId = @battleId AND r.Status = 2
+            AND (EXISTS (SELECT 1 FROM Action a WHERE a.RoundId = r.ID)
+                OR EXISTS (SELECT 1 FROM MonsterAction m WHERE m.RoundId = r.ID))
+        ORDER BY r.ID DESC
+    """

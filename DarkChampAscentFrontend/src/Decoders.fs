@@ -52,14 +52,21 @@ let private asInt (n: float) = int n
 let private asInt64 (n: float) = int64 n
 let private asUInt64 (n: float) = uint64 n
 let private asDecimal (n: float) = decimal n
-    
+
+/// The response parsed as JSON, unwrapped first if the server sent it as a JSON string.
+/// None when the text isn't JSON at all (backend down or restarting, a proxy error page,
+/// an HTML fallback), so callers get an Error instead of an exception.
+let private tryParseResponse (json: string) : (string * Json) option =
+    match SimpleJson.tryParseNative json with
+    | Some (JString inner) -> SimpleJson.tryParseNative inner |> Option.map (fun parsed -> inner, parsed)
+    | Some parsed -> Some (json, parsed)
+    | None -> None
+
+let private noJsonError = "Unexpected response from the server. Please, try again later."
+
 let parseResult<'T> (decoder: Map<string, Json> -> 'T option) (json: string) : Result<'T, string> =
-    let json =
-        match SimpleJson.parseNative json with
-        | JString inner -> inner
-        | _ -> json
-    match SimpleJson.parseNative json with
-    | JObject fields ->
+    match tryParseResponse json with
+    | Some (json, JObject fields) ->
         match Map.tryFind "Ok" fields with
         | Some inner ->
             match inner |> asObj |> Option.bind decoder with
@@ -69,15 +76,12 @@ let parseResult<'T> (decoder: Map<string, Json> -> 'T option) (json: string) : R
             match Map.tryFind "Error" fields with
             | Some (JString msg) -> Error msg
             | _ -> Error $"Unexpected response shape: {json}"
-    | _ -> Error $"Failed to parse JSON: {json}"
+    | Some (json, _) -> Error $"Failed to parse JSON: {json}"
+    | None -> Error noJsonError
 
 let parseResultRaw<'T> (decoder: Json -> 'T option) (json: string) : Result<'T, string> =
-    let json =
-        match SimpleJson.parseNative json with
-        | JString inner -> inner
-        | _ -> json
-    match SimpleJson.parseNative json with
-    | JObject fields ->
+    match tryParseResponse json with
+    | Some (json, JObject fields) ->
         match Map.tryFind "Ok" fields with
         | Some inner ->
             match decoder inner with
@@ -87,7 +91,8 @@ let parseResultRaw<'T> (decoder: Json -> 'T option) (json: string) : Result<'T, 
             match Map.tryFind "Error" fields with
             | Some (JString msg) -> Error msg
             | _ -> Error $"Unexpected response: {json}"
-    | _ -> Error $"Failed to parse JSON: {json}"
+    | Some (json, _) -> Error $"Failed to parse JSON: {json}"
+    | None -> Error noJsonError
 
 let parseUnit (json: string) : Result<unit, string> =
     parseResultRaw (function JNull -> Some () | JObject _ -> Some () | _ -> None) json
@@ -662,13 +667,17 @@ let private decodeBattleHistory (j: Json) : BattleHistory option =
             let rounds =
                 reqArr "Rounds" m
                 |> List.choose decodeRoundInfo
-            Some (BattleHistory(rounds, monster))
+            let totalRounds =
+                match reqNum "TotalRounds" m with
+                | Some n -> int n
+                | None -> rounds.Length
+            Some (BattleHistory(rounds, totalRounds, monster))
         | _ -> None
     | _ -> None
 
 let parseParticipants (json: string) : RoundParticipantChamp list option =
-    match SimpleJson.parseNative json with
-    | JArray items ->
+    match SimpleJson.tryParseNative json with
+    | Some (JArray items) ->
         items
         |> List.choose decodeRoundParticipantChamp
         |> Some

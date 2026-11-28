@@ -144,11 +144,12 @@ type BattleInfo(battleId:uint64, rounds: RoundInfo list, monster:RoundParticipan
     member _.Monster = monster
 
 [<Struct>]
-type BattleHistory(rounds: RoundInfo list, monster:RoundParticipantMonster) =
+type BattleHistory(rounds: RoundInfo list, totalRounds:int, monster:RoundParticipantMonster) =
     member _.Rounds = rounds
+    member _.TotalRounds = totalRounds
     member _.Monster = monster
     member x.WithMonsterImg(pic:MonsterImg) =
-        BattleHistory(x.Rounds, x.Monster.WithMonsterImg pic)
+        BattleHistory(x.Rounds, x.TotalRounds, x.Monster.WithMonsterImg pic)
 
 type Wallet(wallet:string, isConfirmed:bool, code: string, isActive:bool) =
     member _.Wallet = wallet
