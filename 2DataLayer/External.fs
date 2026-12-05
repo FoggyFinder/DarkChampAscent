@@ -22,7 +22,7 @@ module API =
     let private getUsdPrice(assetId: uint64) =
         task {
             try
-                let uri = $"https://api.vestigelabs.org/assets/price?asset_ids={assetId}&network_id=0&denominating_asset_id=31566704"
+                let uri = $"https://vestleg.api.nodely.io/assets/price?asset_ids={assetId}&network_id=0&denominating_asset_id=31566704"
                 use request = getJsonRequest uri
                 let! response = vClient.SendAsync(request)
                 let! content = response.Content.ReadAsStringAsync()
