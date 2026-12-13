@@ -125,6 +125,10 @@ type GuildCreateHandler(db:SqliteStorage, rclient:RestClient) =
                             else task { () }
                         | Error err ->
                             task { Log.Error(err) })
+                
+                match arg.Guild.Channels |> Seq.tryPick(fun ch -> if ch.Value.Name = Channels.LogChannel then Some ch.Key else None) with
+                | Some entryChannel -> DUtils.unpinOldMessages(rclient, entryChannel) |> ignore
+                | None -> ()
 
                 return null
             } |> ValueTask

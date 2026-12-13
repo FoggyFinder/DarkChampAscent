@@ -508,7 +508,7 @@ type BattleService(db:SqliteStorage, gclient:GatewayClient, options: IOptions<Co
                                 mp.WithAttachments([MonstersComponent.monsterAttachnment name filepath])
                             | MonsterImg.Ipfs _ -> mp          
                         do! DUtils.createAndSendMsgToChannel Channels.LogChannel gclient createMP true
-
+                        DUtils.unpinOldMessagesEverywhere(gclient, Channels.LogChannel) |> ignore
                         let roundCard = BattleComponent.roundCard ar.RoundId ar.RoundRewards
                         let roundStartMessage = DUtils.v2ComponentMessage [roundCard]
                         do! DUtils.sendMsgToLogChannel gclient roundStartMessage

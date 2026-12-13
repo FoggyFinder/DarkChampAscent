@@ -201,8 +201,12 @@ module Cache =
                             | true, name -> return UserLink(uint64 dbId, name) |> Some
                             | false, _ ->
                                 let! u = restClient.GetUserAsync dId
-                                names.TryAdd(dId, u.GlobalName) |> ignore
-                                return UserLink(uint64 dbId, u.GlobalName) |> Some
+                                let name =
+                                    match u.GlobalName with
+                                    | null | "" -> u.Username
+                                    | gn -> gn
+                                names.TryAdd(dId, name) |> ignore
+                                return UserLink(uint64 dbId, name) |> Some
                         | UserType.Custom nickname ->
                             return UserLink(uint64 dbId, nickname) |> Some
                         | UserType.Web3 wallet ->
@@ -308,6 +312,7 @@ module DUtils =
                         Log.Error($"Unable to find a role to user inside {guild.Value.Name} guild")
                 | false, _ -> ()
         }
+
     let v2ComponentMessage(components:IMessageComponentProperties list) =
         MessageProperties().WithComponents(components).WithFlags(MessageFlags.IsComponentsV2)
 
@@ -315,6 +320,29 @@ module DUtils =
         InteractionMessageProperties()
             .WithFlags(Nullable(MessageFlags.Ephemeral ||| MessageFlags.IsComponentsV2))
             .WithComponents(components)
+
+    let unpinOldMessages(rclient:RestClient, channelId:uint64) = task {
+        let! messages = rclient.GetPinnedMessagesAsync(channelId)
+        Log.Information($"Pinned messages: {messages.Count}")
+        for pm in messages do
+            if pm.CreatedAt < DateTimeOffset.UtcNow.AddDays(-7) then
+                try
+                    do! pm.UnpinAsync()
+                    do! Task.Delay(TimeSpan.FromSeconds(1.))
+                with exn ->
+                    Log.Error(exn, "Unable to unpin message")
+    }
+
+    let unpinOldMessagesEverywhere(client:GatewayClient, channel:string) = task {
+        try
+            for guild in client.Cache.Guilds do
+                match guild.Value.Channels |> Seq.tryFind(fun c -> c.Value.Name = channel) with
+                | Some channel ->
+                    do! unpinOldMessages(client.Rest, channel.Key)
+                | None -> ()
+        with exn ->
+            Log.Error(exn, "Unable to unpin message")
+    }
 
 [<RequireQualifiedAccess>]
 module Links =

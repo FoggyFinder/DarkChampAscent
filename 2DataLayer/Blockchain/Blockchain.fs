@@ -166,19 +166,25 @@ let getChampsForWallet wallet =
         if m.Amount > 0UL && acmps'.Contains m.AssetId 
         then Some m.AssetId else None)
 
-let getAccountBalanceBalance(wallet:string, assetId: uint64) =
+let getAccountBalance(wallet:string, assetId: uint64) =
     async {
         let! v = lookUpApi.lookupAccountAssetsAsync(wallet, Nullable(assetId)) |> Async.AwaitTask
         return v.Assets |> Seq.tryPick(fun asset -> if asset.AssetId = assetId then Some(asset.Amount) else None)
     } |> Async.RunSynchronously
 
 let getDarkCoinBalance(wallet:string) =
-    try
-        match getAccountBalanceBalance(wallet, DarkCoinAssetId) with
-        | Some v -> Math.Round(decimal v / Algo6Decimals, 6) |> Ok
-        | None -> Error("Unexpected error")
-    with exp ->
-        Error(exp.ToString())
+    let rec attempt (waits: float list) =
+        try
+            match getAccountBalance(wallet, DarkCoinAssetId) with
+            | Some v -> Math.Round(decimal v / Algo6Decimals, 6) |> Ok
+            | None -> Error("Unexpected error")
+        with exp ->
+            match waits with
+            | wait :: rest ->
+                System.Threading.Thread.Sleep(TimeSpan.FromSeconds wait)
+                attempt rest
+            | [] -> Error(exp.ToString())
+    attempt [ 5.; 15. ]
 
 let getAssetTxsForAddress(wallet:string, assetId: Nullable<uint64>, afterTimeOpt:DateTime option) =
     let afterTimeStr = afterTimeOpt |> Option.map(fun dt -> dt.ToString("yyyy-MM-dd")) |> Option.defaultValue ""
